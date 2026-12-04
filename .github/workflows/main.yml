@@ -1,0 +1,64 @@
+name: deploy
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: get project
+        uses: actions/checkout@v4
+
+      - name: install php
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.2"
+
+      - name: test home page
+        run: php tests/home.php
+
+      - name: check if app is alive
+        run: php tests/alive.php
+
+  ship:
+    needs: check
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: get project files
+        uses: actions/checkout@v4
+
+      - name: login to google cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_KEY }}
+
+      - name: install google cloud
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: create repository
+        run: |
+          gcloud artifacts repositories create site \
+            --repository-format=docker \
+            --location=us-central1 \
+            --project=${{ secrets.GCP_PROJECT }} || true
+
+      - name: configure docker
+        run: gcloud auth configure-docker us-central1-docker.pkg.dev --quiet
+
+      - name: build image and push
+        run: |
+          IMAGE=us-central1-docker.pkg.dev/${{ secrets.GCP_PROJECT }}/site/app:${{ github.sha }}
+          docker build -t $IMAGE ./app
+          docker push $IMAGE
+
+      - name: deploy to cloud run
+        run: |
+          gcloud run deploy site-app \
+            --image us-central1-docker.pkg.dev/${{ secrets.GCP_PROJECT }}/site/app:${{ github.sha }} \
+            --region us-central1 \
+            --project ${{ secrets.GCP_PROJECT }}
