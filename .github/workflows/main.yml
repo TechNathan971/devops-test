@@ -1,62 +1,58 @@
 name: deploy
 
+# this will runn every time something is pushed to branch main
 on:
   push:
-    branches:
-      - main
+    branches: [main]
 
 jobs:
+  # first job that runs the php tests
   check:
     runs-on: ubuntu-latest
-
     steps:
-      - name: get project
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: install php
-        uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@v2
         with:
           php-version: "8.2"
 
-      - name: test home page
+      - name: home page test
         run: php tests/home.php
 
-      - name: check if app is alive
+      - name: alive test
         run: php tests/alive.php
 
+  # second job, this only runs if the tests passed
   ship:
     needs: check
     runs-on: ubuntu-latest
-
     steps:
-      - name: get project files
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: login to google cloud
-        uses: google-github-actions/auth@v2
+      # log in to google using the key saved in github secrets
+      - uses: google-github-actions/auth@v2
         with:
           credentials_json: ${{ secrets.GCP_KEY }}
 
-      - name: install google cloud
-        uses: google-github-actions/setup-gcloud@v2
+      - uses: google-github-actions/setup-gcloud@v2
 
-      - name: create repository
+      - name: make the image folder if its not there yet
         run: |
           gcloud artifacts repositories create site \
             --repository-format=docker \
             --location=us-central1 \
             --project=${{ secrets.GCP_PROJECT }} || true
 
-      - name: configure docker
+      - name: let docker push to google
         run: gcloud auth configure-docker us-central1-docker.pkg.dev --quiet
 
-      - name: build image and push
+      - name: build and push the image
         run: |
           IMAGE=us-central1-docker.pkg.dev/${{ secrets.GCP_PROJECT }}/site/app:${{ github.sha }}
           docker build -t $IMAGE ./app
           docker push $IMAGE
 
-      - name: deploy to cloud run
+      - name: put the new image on cloud run
         run: |
           gcloud run deploy site-app \
             --image us-central1-docker.pkg.dev/${{ secrets.GCP_PROJECT }}/site/app:${{ github.sha }} \
