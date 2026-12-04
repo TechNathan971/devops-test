@@ -1,6 +1,6 @@
 resource "google_cloud_run_v2_service" "app" {
-  name = "site-app"
-  location = var.region
+  name                = "site-app"
+  location            = var.region
   deletion_protection = false
 
   template {
@@ -10,27 +10,27 @@ resource "google_cloud_run_v2_service" "app" {
         container_port = 8080
       }
       env {
-        name = "APP_ENV"
+        name  = "APP_ENV"
         value = "prod"
       }
       env {
-        name = "DB_NAME"
+        name  = "DB_NAME"
         value = var.db_name
       }
       env {
-        name = "DB_USER"
+        name  = "DB_USER"
         value = var.db_user
       }
       env {
-        name = "DB_PASSWORD"
+        name  = "DB_PASSWORD"
         value = var.db_password
       }
       env {
-        name = "DB_SOCKET"
+        name  = "DB_SOCKET"
         value = "/cloudsql/${var.db_connection}"
       }
       volume_mounts {
-        name = "cloudsql"
+        name       = "cloudsql"
         mount_path = "/cloudsql"
       }
     }
@@ -48,8 +48,8 @@ resource "google_cloud_run_v2_service" "app" {
 }
 
 resource "google_cloud_run_v2_service_iam_member" "public" {
-  name = google_cloud_run_v2_service.app.name
+  name     = google_cloud_run_v2_service.app.name
   location = var.region
-  role = "roles/run.invoker"
-  member = "allUsers"
+  role     = "roles/run.invoker"
+  member   = "allUsers"
 }
